@@ -50,6 +50,8 @@ function init() {
 }
 
 function createScene(){
+	console.log("🎮 Game initializing...");
+	console.log("📦 THREE.js version:", THREE.REVISION);
 	hasCollided=false;
 	score=0;
 	treesInPath=[];
@@ -62,10 +64,10 @@ function createScene(){
     sceneWidth=window.innerWidth;
     sceneHeight=window.innerHeight;
     scene = new THREE.Scene();//the 3d scene
-    scene.fog = new THREE.FogExp2( 0xf0fff0, 0.14 );
+    // 移除雾效，设置蓝天背景
     camera = new THREE.PerspectiveCamera( 60, sceneWidth / sceneHeight, 0.1, 1000 );//perspective camera
     renderer = new THREE.WebGLRenderer({alpha:true});//renderer with transparent backdrop
-    renderer.setClearColor(0xfffafa, 1); 
+    renderer.setClearColor(0x87CEEB, 1); // 天空蓝色 
     renderer.shadowMap.enabled = true;//enable shadow
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setSize( sceneWidth, sceneHeight );
@@ -259,7 +261,7 @@ function addTree(inPath, row, isLeft){
 		newTree.visible=true;
 		//console.log("add tree");
 		treesInPath.push(newTree);
-		sphericalHelper.set( worldRadius-0.3, pathAngleValues[row], -rollingGroundSphere.rotation.x+4 );
+		sphericalHelper.set( worldRadius+0.18, pathAngleValues[row], -rollingGroundSphere.rotation.x+4 );
 	}else{
 		newTree=createTree();
 		var forestAreaAngle=0;//[1.52,1.57,1.62];
@@ -268,7 +270,7 @@ function addTree(inPath, row, isLeft){
 		}else{
 			forestAreaAngle=1.46-Math.random()*0.1;
 		}
-		sphericalHelper.set( worldRadius-0.3, forestAreaAngle, row );
+		sphericalHelper.set( worldRadius+0.18, forestAreaAngle, row );
 	}
 	newTree.position.setFromSpherical( sphericalHelper );
 	var rollingGroundVector=rollingGroundSphere.position.clone().normalize();
@@ -278,82 +280,39 @@ function addTree(inPath, row, isLeft){
 	
 	rollingGroundSphere.add(newTree);
 }
+// 创建金币代替树木
 function createTree(){
-	var sides=8;
-	var tiers=6;
-	var scalarMultiplier=(Math.random()*(0.25-0.1))+0.05;
-	var midPointVector= new THREE.Vector3();
-	var vertexVector= new THREE.Vector3();
-	var treeGeometry = new THREE.ConeGeometry( 0.5, 1, sides, tiers);
-	var treeMaterial = new THREE.MeshStandardMaterial( { color: 0x33ff33,shading:THREE.FlatShading  } );
-	var offset;
-	midPointVector=treeGeometry.vertices[0].clone();
-	var currentTier=0;
-	var vertexIndex;
-	blowUpTree(treeGeometry.vertices,sides,0,scalarMultiplier);
-	tightenTree(treeGeometry.vertices,sides,1);
-	blowUpTree(treeGeometry.vertices,sides,2,scalarMultiplier*1.1,true);
-	tightenTree(treeGeometry.vertices,sides,3);
-	blowUpTree(treeGeometry.vertices,sides,4,scalarMultiplier*1.2);
-	tightenTree(treeGeometry.vertices,sides,5);
-	var treeTop = new THREE.Mesh( treeGeometry, treeMaterial );
-	treeTop.castShadow=true;
-	treeTop.receiveShadow=false;
-	treeTop.position.y=0.9;
-	treeTop.rotation.y=(Math.random()*(Math.PI));
-	var treeTrunkGeometry = new THREE.CylinderGeometry( 0.1, 0.1,0.5);
-	var trunkMaterial = new THREE.MeshStandardMaterial( { color: 0x886633,shading:THREE.FlatShading  } );
-	var treeTrunk = new THREE.Mesh( treeTrunkGeometry, trunkMaterial );
-	treeTrunk.position.y=0.25;
-	var tree =new THREE.Object3D();
-	tree.add(treeTrunk);
-	tree.add(treeTop);
-	return tree;
+	console.log("💰 Creating coin sprite from image");
+	
+	// 加载金币图片纹理
+	var textureLoader = new THREE.TextureLoader();
+	var coinTexture = textureLoader.load('assets/coin.png');
+	
+	// 创建精灵材质
+	var coinMaterial = new THREE.SpriteMaterial({ 
+		map: coinTexture,
+		color: 0xffffff,
+		transparent: true
+	});
+	
+	// 创建精灵
+	var coin = new THREE.Sprite(coinMaterial);
+	coin.scale.set(0.8, 0.8, 1);  // 调整金币大小
+	coin.position.y = 0.5;  // 略高于地面，确保可见并可收集
+	
+	// 标记属性
+	coin.isCoin = true;
+	coin.collected = false;
+	
+	return coin;
 }
-function blowUpTree(vertices,sides,currentTier,scalarMultiplier,odd){
-	var vertexIndex;
-	var vertexVector= new THREE.Vector3();
-	var midPointVector=vertices[0].clone();
-	var offset;
-	for(var i=0;i<sides;i++){
-		vertexIndex=(currentTier*sides)+1;
-		vertexVector=vertices[i+vertexIndex].clone();
-		midPointVector.y=vertexVector.y;
-		offset=vertexVector.sub(midPointVector);
-		if(odd){
-			if(i%2===0){
-				offset.normalize().multiplyScalar(scalarMultiplier/6);
-				vertices[i+vertexIndex].add(offset);
-			}else{
-				offset.normalize().multiplyScalar(scalarMultiplier);
-				vertices[i+vertexIndex].add(offset);
-				vertices[i+vertexIndex].y=vertices[i+vertexIndex+sides].y+0.05;
-			}
-		}else{
-			if(i%2!==0){
-				offset.normalize().multiplyScalar(scalarMultiplier/6);
-				vertices[i+vertexIndex].add(offset);
-			}else{
-				offset.normalize().multiplyScalar(scalarMultiplier);
-				vertices[i+vertexIndex].add(offset);
-				vertices[i+vertexIndex].y=vertices[i+vertexIndex+sides].y+0.05;
-			}
-		}
-	}
-}
-function tightenTree(vertices,sides,currentTier){
-	var vertexIndex;
-	var vertexVector= new THREE.Vector3();
-	var midPointVector=vertices[0].clone();
-	var offset;
-	for(var i=0;i<sides;i++){
-		vertexIndex=(currentTier*sides)+1;
-		vertexVector=vertices[i+vertexIndex].clone();
-		midPointVector.y=vertexVector.y;
-		offset=vertexVector.sub(midPointVector);
-		offset.normalize().multiplyScalar(0.06);
-		vertices[i+vertexIndex].sub(offset);
-	}
+// 删除旧的树木函数，已替换为金币
+
+// 金币收集动画
+function animateCoinCollection(coin){
+	// 向上飘动并消失的动画
+	coin.visible = false; // 简单地隐藏金币
+	// 可以在这里播放音效等
 }
 
 function update(){
@@ -361,6 +320,13 @@ function update(){
     //animate
     rollingGroundSphere.rotation.x += rollingSpeed;
     heroSphere.rotation.x -= heroRollingSpeed;
+    
+    // 旋转所有金币
+    for(var i=0; i<treesInPath.length; i++){
+    	if(!treesInPath[i].collected && treesInPath[i].isCoin){
+    		treesInPath[i].rotation.y += 0.03; // 金币旋转
+    	}
+    }
     if(heroSphere.position.y<=heroBaseY){
     	jumping=false;
     	bounceValue=(Math.random()*0.04)+0.005;
@@ -392,9 +358,13 @@ function doTreeLogic(){
 			treesToRemove.push(oneTree);
 		}else{//check collision
 			if(treePos.distanceTo(heroSphere.position)<=0.6){
-				console.log("hit");
-				hasCollided=true;
-				explode();
+				if(oneTree.isCoin && !oneTree.collected){
+					console.log("💰 Coin collected! +10 points");
+					oneTree.collected = true;
+					oneTree.visible = false;  // 隐藏金币
+					score += 10;
+					scoreText.innerHTML = "Score: " + score;
+				}
 			}
 		}
 	});
